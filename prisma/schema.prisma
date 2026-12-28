@@ -13,12 +13,21 @@ enum AlertDirection {
   BELOW
 }
 
+enum Role {
+  USER
+  ADMIN
+}
+
 model User {
-  id        String   @id @default(uuid()) @db.Uuid
-  email     String   @unique
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  // Chỉ lưu mã băm argon2, không bao giờ lưu mật khẩu gốc.
+  passwordHash String   @map("password_hash")
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   alerts        Alert[]
+  refreshTokens RefreshToken[]
   notifications Notification[]
 
   @@map("users")
@@ -57,4 +66,24 @@ model Notification {
 
   @@index([userId, sentAt])
   @@map("notifications")
+}
+
+// Mỗi lần đăng nhập mở một "family". Mỗi lần refresh, token cũ được đánh dấu
+// đã dùng và sinh token mới trong cùng family.
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  familyId  String    @map("family_id") @db.Uuid
+  // Lưu SHA-256 của token: lộ database thì kẻ tấn công cũng không dùng được.
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
 }

@@ -3,9 +3,9 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
-import { DEMO_USER } from '../src/demo-user.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { setupApp } from '../src/setup-app.js';
+import { registerUser } from './register-user.js';
 
 const valid = { symbol: 'BTCUSDT', threshold: 120000, direction: 'ABOVE' };
 const UNKNOWN_ID = '3f2b8c1e-5d4a-4c6b-9e7f-1a2b3c4d5e6f';
@@ -13,7 +13,8 @@ const UNKNOWN_ID = '3f2b8c1e-5d4a-4c6b-9e7f-1a2b3c4d5e6f';
 describe('Alerts (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  const http = () => request(app.getHttpServer());
+  let userA: Awaited<ReturnType<typeof registerUser>>;
+  const http = () => userA.http;
   const createAlert = async () =>
     (await http().post('/alerts').send(valid).expect(201)).body;
 
@@ -26,7 +27,7 @@ describe('Alerts (e2e)', () => {
     await app.init();
     prisma = app.get(PrismaService);
     await prisma.user.deleteMany(); // cascade xoá luôn alerts
-    await prisma.user.create({ data: DEMO_USER });
+    userA = await registerUser(app, 'a@example.com');
   });
   afterEach(() => app.close());
 
@@ -53,7 +54,7 @@ describe('Alerts (e2e)', () => {
       const row = await prisma.alert.findUniqueOrThrow({
         where: { id: alert.id },
       });
-      expect(row.userId).toBe(DEMO_USER.id);
+      expect(row.userId).toBe(userA.id);
       expect(row.threshold.toString()).toBe('120000');
     });
 
@@ -97,6 +98,28 @@ describe('Alerts (e2e)', () => {
 
     it('DELETE id không tồn tại trả 404', async () => {
       await http().delete(`/alerts/${UNKNOWN_ID}`).expect(404);
+    });
+  });
+
+  describe('Phân quyền', () => {
+    it('chưa đăng nhập thì trả 401', async () => {
+      await request(app.getHttpServer()).get('/alerts').expect(401);
+    });
+
+    it('user B không xem, sửa, xoá được cảnh báo của user A', async () => {
+      const alert = await createAlert();
+      const userB = await registerUser(app, 'b@example.com');
+
+      await userB.http.get('/alerts').expect(200, []);
+      await userB.http.get(`/alerts/${alert.id}`).expect(404);
+      await userB.http
+        .patch(`/alerts/${alert.id}`)
+        .send({ threshold: 1 })
+        .expect(404);
+      await userB.http.delete(`/alerts/${alert.id}`).expect(404);
+
+      // Cảnh báo của A vẫn nguyên vẹn.
+      await http().get(`/alerts/${alert.id}`).expect(200, alert);
     });
   });
 });

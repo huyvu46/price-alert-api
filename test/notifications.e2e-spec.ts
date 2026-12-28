@@ -10,6 +10,7 @@ describe('Notification', () => {
     const user = await prisma.user.create({
       data: {
         email: `${randomUUID()}@example.com`,
+        passwordHash: 'x',
         alerts: {
           create: { symbol: 'BTCUSDT', threshold: 1, direction: 'ABOVE' },
         },

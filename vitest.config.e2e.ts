@@ -7,7 +7,10 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.e2e-spec.ts'],
-    env: { DATABASE_URL: TEST_DATABASE_URL },
+    env: {
+      DATABASE_URL: TEST_DATABASE_URL,
+      JWT_ACCESS_SECRET: 'chi-dung-cho-test-chi-dung-cho-test',
+    },
     globalSetup: './test/global-setup.ts', // chạy migration trước khi test
     fileParallelism: false, // các file test dùng chung một database
   },
