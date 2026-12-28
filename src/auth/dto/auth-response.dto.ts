@@ -15,4 +15,7 @@ export class MeDto {
 
   @ApiProperty({ enum: Role, enumName: 'Role' })
   role: Role;
+
+  @ApiProperty()
+  totpEnabled: boolean;
 }

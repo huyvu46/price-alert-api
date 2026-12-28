@@ -26,6 +26,12 @@ model User {
   role         Role     @default(USER)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  // Secret TOTP đã mã hoá. Có secret mà totpEnabledAt null: đang cài dở.
+  totpSecret    String?   @map("totp_secret")
+  totpEnabledAt DateTime? @map("totp_enabled_at") @db.Timestamptz(3)
+  // Chu kỳ 30 giây của mã dùng gần nhất, để một mã không dùng được hai lần.
+  totpLastStep  Int?      @map("totp_last_step")
+
   alerts        Alert[]
   refreshTokens RefreshToken[]
   notifications Notification[]
@@ -86,4 +92,15 @@ model RefreshToken {
   @@index([userId])
   @@index([familyId])
   @@map("refresh_tokens")
+}
+
+// Đếm lần thử đăng nhập theo email, kể cả email chưa đăng ký. Nếu chỉ khoá
+// email có thật thì kẻ tấn công dò được email nào đã đăng ký.
+model LoginAttempt {
+  email     String   @id
+  count     Int
+  // Thời điểm thử lần đầu trong đợt này. Quá 15 phút thì đếm lại từ đầu.
+  startedAt DateTime @default(now()) @map("started_at") @db.Timestamptz(3)
+
+  @@map("login_attempts")
 }

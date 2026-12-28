@@ -1,13 +1,13 @@
 # Price Alert API
 
 API đặt cảnh báo giá crypto: NestJS, PostgreSQL, Prisma.
-Đang ở tuần 3: đăng nhập, refresh token xoay vòng, phân quyền.
+Đang ở tuần 4: đăng nhập, phân quyền, 2FA, step-up, chống dò mật khẩu.
 
 ## Chạy
 
 Cần Node.js 22.12 trở lên và Docker.
 
-    cp .env.example .env         # rồi điền JWT_ACCESS_SECRET
+    cp .env.example .env         # rồi điền các khoá theo hướng dẫn trong file
     npm install                  # tự chạy "prisma generate"
     docker compose up -d --wait  # PostgreSQL ở cổng 55432
     npx prisma migrate dev       # tạo bảng

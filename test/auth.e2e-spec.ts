@@ -108,7 +108,7 @@ describe('Auth (e2e)', () => {
       await refresh(cookie).expect(401);
     });
 
-    it('bài 3: dùng lại token cũ thì cả family bị thu hồi', async () => {
+    it('dùng lại token cũ thì cả family bị thu hồi', async () => {
       const stolen = cookieOf(await login());
       const latest = cookieOf(await refresh(stolen).expect(200));
       const otherDevice = cookieOf(await login());
@@ -119,7 +119,7 @@ describe('Auth (e2e)', () => {
     });
   });
 
-  describe('Bài 2: vai trò admin', () => {
+  describe('Vai trò admin', () => {
     it('user thường gọi API admin trả 403', async () => {
       const { body } = await login();
       await http()
@@ -139,7 +139,13 @@ describe('Auth (e2e)', () => {
         .set('Authorization', `Bearer ${body.accessToken}`)
         .expect(200);
       expect(res.body).toEqual([
-        { id: expect.any(String), email: EMAIL, role: 'ADMIN', alertCount: 0 },
+        {
+          id: expect.any(String),
+          email: EMAIL,
+          role: 'ADMIN',
+          totpEnabled: false,
+          alertCount: 0,
+        },
       ]);
     });
   });

@@ -25,13 +25,15 @@ export class AdminController {
         id: true,
         email: true,
         role: true,
+        totpEnabledAt: true,
         _count: { select: { alerts: true } },
       },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
-    return rows.map(({ _count, ...user }) => ({
+    return rows.map(({ _count, totpEnabledAt, ...user }) => ({
       ...user,
+      totpEnabled: totpEnabledAt !== null,
       alertCount: _count.alerts,
     }));
   }

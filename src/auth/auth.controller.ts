@@ -1,19 +1,13 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Post,
-  Req,
-  Res,
-} from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { CookieOptions, Request, Response } from 'express';
 import type { AuthUser } from './auth-user.js';
 import { AuthService, REFRESH_TOKEN_TTL_MS, Tokens } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
-import { AccessTokenDto, MeDto } from './dto/auth-response.dto.js';
-import { CredentialsDto } from './dto/credentials.dto.js';
+import { StepUpDto } from './dto/account.dto.js';
+import { AccessTokenDto } from './dto/auth-response.dto.js';
+import { CredentialsDto, LoginDto } from './dto/credentials.dto.js';
 import { Public } from './public.decorator.js';
 
 const REFRESH_COOKIE = 'refresh_token';
@@ -26,6 +20,8 @@ const cookieOptions = (): CookieOptions => ({
 });
 
 @ApiTags('auth')
+// Các API này tốn CPU (argon2) và hay bị dò, nên giới hạn chặt hơn.
+@Throttle({ default: { ttl: 60_000, limit: 10 } })
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -43,7 +39,7 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   async login(
-    @Body() dto: CredentialsDto,
+    @Body() dto: LoginDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AccessTokenDto> {
     return this.send(res, await this.authService.login(dto));
@@ -71,9 +67,13 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
-  @Get('me')
-  me(@CurrentUser() user: AuthUser): Promise<MeDto> {
-    return this.authService.me(user.id);
+  @Post('step-up')
+  @HttpCode(200)
+  async stepUp(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: StepUpDto,
+  ): Promise<AccessTokenDto> {
+    return { accessToken: await this.authService.stepUp(user.id, dto) };
   }
 
   private readCookie(req: Request): string | undefined {

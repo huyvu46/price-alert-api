@@ -17,9 +17,6 @@ import { UpdateAlertDto } from './dto/update-alert.dto.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { AuthUser } from '../auth/auth-user.js';
 
-// BÀI TẬP 1: thay DEMO_USER bằng user đang đăng nhập.
-// Ở cả 5 hàm: thêm tham số @CurrentUser() user: AuthUser, rồi dùng user.id.
-// Import từ '../auth/current-user.decorator.js' và '../auth/auth-user.js'.
 @ApiBearerAuth()
 @ApiTags('alerts')
 @Controller('alerts')

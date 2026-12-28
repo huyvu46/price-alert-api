@@ -10,8 +10,10 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AccessTokenPayload } from './auth-user.js';
-import { CredentialsDto } from './dto/credentials.dto.js';
-import { MeDto } from './dto/auth-response.dto.js';
+import { StepUpDto } from './dto/account.dto.js';
+import { CredentialsDto, LoginDto } from './dto/credentials.dto.js';
+import { LoginAttemptsService } from './login-attempts.service.js';
+import { TotpService } from './totp.service.js';
 
 export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 ngày
 
@@ -33,6 +35,8 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly attempts: LoginAttemptsService,
+    private readonly totp: TotpService,
   ) {}
 
   async register({ email, password }: CredentialsDto): Promise<Tokens> {
@@ -55,15 +59,18 @@ export class AuthService {
     }
   }
 
-  async login({ email, password }: CredentialsDto): Promise<Tokens> {
+  async login({ email, password, code }: LoginDto): Promise<Tokens> {
     const user = await this.prisma.user.findUnique({ where: { email } });
-    const hash = user?.passwordHash ?? (await this.dummyHash);
-    const ok = await argon2.verify(hash, password).catch(() => false);
-    // Cùng một thông báo, để không lộ email nào đã đăng ký.
-    if (!user || !ok) {
-      throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
-    }
-    return this.issueTokens(user, randomUUID());
+    await this.verifyCredentials(email, user, password, code);
+    return this.issueTokens(user!, randomUUID());
+  }
+
+  // Nhập lại mật khẩu (và mã 2FA) để nhận access token cho thao tác nhạy cảm.
+  async stepUp(userId: string, dto: StepUpDto): Promise<string> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException();
+    await this.verifyCredentials(user.email, user, dto.password, dto.code);
+    return this.signAccessToken(user, Math.floor(Date.now() / 1000));
   }
 
   async refresh(refreshToken: string | undefined): Promise<Tokens> {
@@ -84,9 +91,7 @@ export class AuthService {
     });
     if (count === 0) {
       // Token này đã dùng rồi mà lại được gửi lên: có thể đã bị đánh cắp.
-      // BÀI TẬP 3: thu hồi cả family trước khi trả 401, để token mới nhất
-      // (đang nằm trong tay kẻ trộm hoặc nạn nhân) cũng hết tác dụng.
-      // Gợi ý: xem hàm logout() bên dưới.
+      // Thu hồi cả family, để token mới nhất cũng hết tác dụng.
       await this.revokeFamily(row.familyId);
       throw new UnauthorizedException();
     }
@@ -99,15 +104,6 @@ export class AuthService {
       where: { tokenHash: hashToken(refreshToken) },
     });
     if (row) await this.revokeFamily(row.familyId);
-  }
-
-  async me(userId: string): Promise<MeDto> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, email: true, role: true },
-    });
-    if (!user) throw new UnauthorizedException();
-    return user;
   }
 
   private async revokeFamily(familyId: string): Promise<void> {
@@ -127,7 +123,51 @@ export class AuthService {
         expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
       },
     });
-    const payload: AccessTokenPayload = { sub: user.id, role: user.role };
-    return { accessToken: await this.jwt.signAsync(payload), refreshToken };
+    return { accessToken: await this.signAccessToken(user), refreshToken };
+  }
+
+  private signAccessToken(user: User, stepUpAt?: number): Promise<string> {
+    const payload: AccessTokenPayload = {
+      sub: user.id,
+      role: user.role,
+      ...(stepUpAt !== undefined && { stepUpAt }),
+    };
+    return this.jwt.signAsync(payload);
+  }
+
+  // Dùng chung cho đăng nhập và step-up, nên cả hai đều được chống dò.
+  private async verifyCredentials(
+    email: string,
+    user: User | null,
+    password: string,
+    code: string | undefined,
+  ): Promise<void> {
+    // Đếm trước khi kiểm tra: gửi 100 request cùng lúc cũng không lách được.
+    await this.attempts.register(email);
+
+    const hash = user?.passwordHash ?? (await this.dummyHash);
+    const ok = await argon2.verify(hash, password).catch(() => false);
+    // Cùng một thông báo, để không lộ email nào đã đăng ký.
+    if (!user || !ok) {
+      throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
+    }
+
+    if (user.totpEnabledAt) {
+      if (!code) {
+        // Frontend dựa vào code này để hiện ô nhập mã 6 số.
+        throw new UnauthorizedException({
+          statusCode: 401,
+          code: 'TOTP_REQUIRED',
+          message: 'Cần mã xác thực 2 bước',
+        });
+      }
+      if (!(await this.totp.consumeCode(user, code))) {
+        throw new UnauthorizedException('Mã xác thực không đúng');
+      }
+    }
+
+    // Chỉ xoá bộ đếm khi qua hết các bước. Nếu xoá ngay sau khi đúng mật khẩu,
+    // kẻ biết mật khẩu sẽ dò được mã 6 số không giới hạn.
+    await this.attempts.clear(email);
   }
 }

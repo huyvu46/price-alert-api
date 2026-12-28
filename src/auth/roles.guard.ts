@@ -1,9 +1,4 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  Injectable,
-  NotImplementedException,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import type { AuthUser } from './auth-user.js';
@@ -26,8 +21,7 @@ export class RolesGuard implements CanActivate {
       .switchToHttp()
       .getRequest<Request & { user?: AuthUser }>();
 
-    // BÀI TẬP 2: trả về true nếu user có vai trò nằm trong roles, ngược lại
-    // trả về false (Nest tự đổi thành lỗi 403). Lưu ý user có thể undefined.
+    // Trả về false thì Nest tự đổi thành lỗi 403.
     return user !== undefined && roles.includes(user.role);
   }
 }
