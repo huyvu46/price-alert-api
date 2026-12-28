@@ -10,6 +10,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { DEMO_USER } from '../demo-user.js';
 import { Alert } from './alert.entity.js';
 import { AlertsService } from './alerts.service.js';
 import { CreateAlertDto } from './dto/create-alert.dto.js';
@@ -22,33 +23,31 @@ export class AlertsController {
   constructor(private readonly alertsService: AlertsService) {}
 
   @Post()
-  create(@Body() dto: CreateAlertDto): Alert {
-    return this.alertsService.create(dto);
+  create(@Body() dto: CreateAlertDto): Promise<Alert> {
+    return this.alertsService.create(DEMO_USER.id, dto);
   }
 
   @Get()
-  findAll(): Alert[] {
-    return this.alertsService.findAll();
+  findAll(): Promise<Alert[]> {
+    return this.alertsService.findAll(DEMO_USER.id);
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string): Alert {
-    return this.alertsService.findOne(id);
+  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<Alert> {
+    return this.alertsService.findOne(DEMO_USER.id, id);
   }
 
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateAlertDto,
-  ): Alert {
-    return this.alertsService.update(id, dto);
+  ): Promise<Alert> {
+    return this.alertsService.update(DEMO_USER.id, id, dto);
   }
 
-  // BÀI TẬP 3: xoá xong phải trả 204 No Content, hiện đang là 200.
-  // Gợi ý: decorator @HttpCode của @nestjs/common.
   @Delete(':id')
   @HttpCode(204)
-  remove(@Param('id', ParseUUIDPipe) id: string): void {
-    this.alertsService.remove(id);
+  remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.alertsService.remove(DEMO_USER.id, id);
   }
 }

@@ -1,9 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-export enum AlertDirection {
-  ABOVE = 'ABOVE', // giá vượt lên trên ngưỡng
-  BELOW = 'BELOW', // giá rơi xuống dưới ngưỡng
-}
+import { AlertDirection } from '../generated/prisma/enums.js';
 
 export class Alert {
   @ApiProperty({ format: 'uuid' })

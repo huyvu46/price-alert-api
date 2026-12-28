@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: price
+      POSTGRES_PASSWORD: price
+      POSTGRES_DB: price_alert
+    ports:
+      - '55432:5432' # cổng ít dùng, để không đụng PostgreSQL khác trên máy
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U price -d price_alert']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db-data:

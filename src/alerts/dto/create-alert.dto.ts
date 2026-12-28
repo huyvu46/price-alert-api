@@ -6,8 +6,9 @@ import {
   IsOptional,
   IsPositive,
   Matches,
+  Max,
 } from 'class-validator';
-import { AlertDirection } from '../alert.entity.js';
+import { AlertDirection } from '../../generated/prisma/enums.js';
 
 export class CreateAlertDto {
   @ApiProperty({ example: 'BTCUSDT' })
@@ -17,8 +18,10 @@ export class CreateAlertDto {
   symbol: string;
 
   @ApiProperty({ example: 120000 })
-  @IsNumber()
+  // Khớp với cột DECIMAL(20,8): 12 chữ số nguyên, 8 chữ số lẻ.
+  @IsNumber({ maxDecimalPlaces: 8 })
   @IsPositive()
+  @Max(999_999_999_999)
   threshold: number;
 
   @ApiProperty({ enum: AlertDirection, enumName: 'AlertDirection' })

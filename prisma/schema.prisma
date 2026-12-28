@@ -1,0 +1,60 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AlertDirection {
+  ABOVE
+  BELOW
+}
+
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  alerts        Alert[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Alert {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  symbol    String
+  // Tiền và giá dùng Decimal, không dùng Float: Float làm sai số lẻ (0.1 + 0.2).
+  threshold Decimal        @db.Decimal(20, 8)
+  direction AlertDirection
+  repeat    Boolean        @default(false)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  // Xoá user thì xoá luôn cảnh báo của user đó.
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+
+  @@index([userId])
+  // Tuần 5: matcher tìm "cảnh báo của BTCUSDT có ngưỡng <= giá hiện tại".
+  @@index([symbol, direction, threshold])
+  @@map("alerts")
+}
+
+// Lịch sử thông báo. Xoá cảnh báo thì lịch sử vẫn còn (alertId thành null).
+model Notification {
+  id      String   @id @default(uuid()) @db.Uuid
+  userId  String   @map("user_id") @db.Uuid
+  alertId String?  @map("alert_id") @db.Uuid
+  message String
+  sentAt  DateTime @default(now()) @map("sent_at") @db.Timestamptz(3)
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  alert Alert? @relation(fields: [alertId], references: [id], onDelete: SetNull)
+
+  @@index([userId, sentAt])
+  @@map("notifications")
+}
