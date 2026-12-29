@@ -1,12 +1,19 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as argon2 from 'argon2';
-import { DEMO_USER } from '../src/demo-user.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 
-if (process.env.NODE_ENV === 'production') {
-  throw new Error('Seed tạo tài khoản mẫu, không chạy trên production');
+// Mật khẩu của tài khoản mẫu nằm công khai trên GitHub. Chỉ cho chạy với
+// database ở máy local, vì trên server có thể quên đặt NODE_ENV.
+const { hostname } = new URL(process.env.DATABASE_URL ?? '');
+if (!['localhost', '127.0.0.1'].includes(hostname)) {
+  throw new Error(`Seed chỉ chạy ở máy local, không chạy với "${hostname}"`);
 }
+
+const DEMO_USER = {
+  id: '11111111-1111-4111-8111-111111111111',
+  email: 'demo@example.com',
+};
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
