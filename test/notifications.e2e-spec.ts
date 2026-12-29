@@ -27,8 +27,8 @@ describe('Notification', () => {
       data: { userId, alertId, message: 'BTC vượt 120000' },
     });
 
-  it('lưu được thông báo, sentAt tự điền', async () => {
-    expect((await notify()).sentAt).toBeInstanceOf(Date);
+  it('lưu được thông báo, createdAt tự điền', async () => {
+    expect((await notify()).createdAt).toBeInstanceOf(Date);
   });
 
   it('xoá cảnh báo thì lịch sử vẫn còn, alertId thành null', async () => {

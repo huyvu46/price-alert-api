@@ -6,9 +6,10 @@ import { CreateAlertDto } from './dto/create-alert.dto.js';
 import { UpdateAlertDto } from './dto/update-alert.dto.js';
 
 // Đổi một dòng trong database thành dữ liệu trả về cho client:
-// bỏ userId, đổi Decimal thành number.
-function toAlert({ userId: _userId, threshold, ...rest }: AlertRow): Alert {
-  return { ...rest, threshold: threshold.toNumber() };
+// bỏ các cột nội bộ, đổi Decimal thành number.
+function toAlert(row: AlertRow): Alert {
+  const { userId: _userId, armed: _armed, cycle: _cycle, ...rest } = row;
+  return { ...rest, threshold: row.threshold.toNumber() };
 }
 
 @Injectable()
@@ -44,7 +45,8 @@ export class AlertsService {
 
     const row = await this.prisma.alert.update({
       where: { userId, id },
-      data: dto,
+      // Sửa cảnh báo thì theo dõi lại từ đầu.
+      data: { ...dto, active: true, armed: true },
     });
 
     return toAlert(row);

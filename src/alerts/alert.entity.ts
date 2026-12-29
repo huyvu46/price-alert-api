@@ -18,6 +18,12 @@ export class Alert {
   @ApiProperty({ description: 'true: lặp lại, false: chỉ báo một lần' })
   repeat: boolean;
 
+  @ApiProperty({ description: 'false: đã báo xong, không theo dõi nữa' })
+  active: boolean;
+
+  @ApiProperty({ type: Date, nullable: true })
+  lastTriggeredAt: Date | null;
+
   @ApiProperty()
   createdAt: Date;
 }

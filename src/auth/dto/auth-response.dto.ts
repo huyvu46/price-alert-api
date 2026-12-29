@@ -18,4 +18,7 @@ export class MeDto {
 
   @ApiProperty()
   totpEnabled: boolean;
+
+  @ApiProperty()
+  telegramLinked: boolean;
 }

@@ -19,8 +19,14 @@ export class AccountService {
   ) {}
 
   async me(userId: string): Promise<MeDto> {
-    const { id, email, role, totpEnabledAt } = await this.getUser(userId);
-    return { id, email, role, totpEnabled: totpEnabledAt !== null };
+    const user = await this.getUser(userId);
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      totpEnabled: user.totpEnabledAt !== null,
+      telegramLinked: user.telegramChatId !== null,
+    };
   }
 
   // Bước 1: tạo secret, chưa bật 2FA.

@@ -7,6 +7,8 @@ import { setupApp } from './setup-app.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   setupApp(app);
+  // Ctrl+C thì đóng kết nối và chờ job đang chạy xong rồi mới thoát.
+  app.enableShutdownHooks();
 
   const config = new DocumentBuilder()
     .setTitle('Price Alert API')

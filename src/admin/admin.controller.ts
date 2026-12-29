@@ -1,11 +1,11 @@
 import { Controller, Get } from '@nestjs/common';
-import { ApiBearerAuth, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiProperty, ApiTags, OmitType } from '@nestjs/swagger';
 import { MeDto } from '../auth/dto/auth-response.dto.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-export class AdminUserDto extends MeDto {
+export class AdminUserDto extends OmitType(MeDto, ['telegramLinked']) {
   @ApiProperty()
   alertCount: number;
 }
