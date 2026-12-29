@@ -14,7 +14,10 @@ const REFRESH_COOKIE = 'refresh_token';
 
 const cookieOptions = (): CookieOptions => ({
   httpOnly: true, // JavaScript không đọc được, giảm thiệt hại khi có XSS
-  secure: process.env.NODE_ENV === 'production', // chỉ gửi qua HTTPS
+  // Chỉ gửi qua HTTPS. COOKIE_SECURE=false để chạy thử bản đóng gói ở localhost.
+  secure:
+    process.env.NODE_ENV === 'production' &&
+    process.env.COOKIE_SECURE !== 'false',
   sameSite: 'strict', // site khác không gửi kèm được, chống CSRF
   path: '/auth', // chỉ gửi cho các API /auth, không gửi cho /alerts
 });

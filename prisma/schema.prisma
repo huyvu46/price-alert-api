@@ -1,7 +1,10 @@
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "esm"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  // Ghi rõ đuôi .js. Nếu không, Prisma tự đoán theo tsconfig.json, mà lúc build
+  // Docker thì file đó chưa có.
+  importFileExtension = "js"
 }
 
 datasource db {

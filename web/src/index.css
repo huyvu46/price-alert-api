@@ -1,0 +1,47 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
+  --color-ink: #1c1838;
+  --color-soft: #5d587a;
+  --color-line: #dcdaea;
+  --color-mist: #f1f0f8;
+  --color-violet: #5a2cc2;
+  --color-violet-deep: #43209a;
+  --color-amber: #f5b800;
+  --color-up: #0a7449;
+  --color-up-wash: #dcf1e7;
+  --color-down: #bd2745;
+  --color-down-wash: #fbe3e8;
+}
+
+@layer base {
+  body {
+    @apply bg-white text-ink antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-amber);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(28 24 56 / 0.55);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
+  }
+}
+
+/* Ẩn nút tăng giảm của ô số: bước nhảy 1 vô nghĩa với giá crypto. */
+input[type='number'] {
+  appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button {
+  appearance: none;
+}

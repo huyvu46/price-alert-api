@@ -17,4 +17,14 @@ export class PricesService {
   get(symbol: string): Promise<string | null> {
     return this.redis.get(priceKey(symbol));
   }
+
+  async getMany(
+    symbols: string[],
+  ): Promise<{ symbol: string; price: string }[]> {
+    const prices = await this.redis.mget(symbols.map(priceKey));
+    return symbols.flatMap((symbol, i) => {
+      const price = prices[i];
+      return price === null ? [] : [{ symbol, price }];
+    });
+  }
 }

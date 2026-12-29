@@ -1,9 +1,19 @@
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 
 // Tách riêng để main.ts và test dùng chung một cấu hình.
 export function setupApp(app: INestApplication): void {
+  // Đứng sau nginx thì IP thật nằm trong header X-Forwarded-For. Không đặt thì
+  // mọi user bị tính chung một IP khi giới hạn tốc độ. Chỉ bật khi có proxy, vì
+  // nếu không ai cũng tự giả header này được.
+  if (process.env.TRUST_PROXY) {
+    (app as NestExpressApplication).set(
+      'trust proxy',
+      Number(process.env.TRUST_PROXY),
+    );
+  }
   app.use(
     // Thêm các header bảo mật: CSP, nosniff, chống nhúng iframe, HSTS...
     helmet({

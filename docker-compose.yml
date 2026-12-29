@@ -1,4 +1,64 @@
+# Chạy cả hệ thống:            docker compose up -d --build --wait
+# Chỉ database, để code:       docker compose up -d --wait db redis
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m' # tối đa 5 file 10 MB cho mỗi service, không đầy ổ đĩa
+    max-file: '5'
+
 services:
+  web:
+    build: ./web
+    restart: unless-stopped
+    ports:
+      - '8080:80'
+    depends_on:
+      api:
+        condition: service_healthy
+    logging: *logging
+
+  api:
+    build: .
+    restart: unless-stopped
+    init: true
+    # Không mở cổng ra ngoài: chỉ vào được qua nginx.
+    environment:
+      DATABASE_URL: postgresql://price:price@db:5432/price_alert
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?chưa có, chạy "sh scripts/init-env.sh" trước}
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?chưa có, chạy "sh scripts/init-env.sh" trước}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      WEB_ORIGIN: http://localhost:8080
+      TRUST_PROXY: '1' # đứng sau một lớp nginx
+      COOKIE_SECURE: 'false' # chỉ vì đang chạy http://localhost
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging: *logging
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://price:price@db:5432/price_alert
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
   db:
     image: postgres:17-alpine
     environment:
@@ -6,7 +66,7 @@ services:
       POSTGRES_PASSWORD: price
       POSTGRES_DB: price_alert
     ports:
-      - '55432:5432' # cổng ít dùng, để không đụng PostgreSQL khác trên máy
+      - '127.0.0.1:55432:5432' # cổng ít dùng, để không đụng PostgreSQL khác
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -15,6 +75,7 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+    logging: *logging
 
   redis:
     image: redis:7-alpine
@@ -22,7 +83,7 @@ services:
     # noeviction: hết bộ nhớ thì báo lỗi, không tự xoá job.
     command: redis-server --appendonly yes --maxmemory-policy noeviction
     ports:
-      - '56379:6379'
+      - '127.0.0.1:56379:6379'
     volumes:
       - redis-data:/data
     healthcheck:
@@ -30,6 +91,7 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+    logging: *logging
 
 volumes:
   db-data:

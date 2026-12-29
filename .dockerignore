@@ -1,0 +1,13 @@
+.git
+.github
+.DS_Store
+node_modules
+dist
+coverage
+src/generated
+web
+test
+*.tsbuildinfo
+# Không bao giờ để khoá bí mật lọt vào image.
+.env
+.env.*
