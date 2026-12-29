@@ -1,0 +1,117 @@
+# Bản chạy trên server. Image do GitHub Actions build sẵn, server chỉ tải về.
+
+name: cham-nguong
+
+x-common: &common
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  logging:
+    driver: json-file
+    options:
+      max-size: '20m'
+      max-file: '5'
+
+services:
+  # Cửa vào duy nhất. Tự xin và gia hạn chứng chỉ HTTPS.
+  caddy:
+    <<: *common
+    image: caddy:2-alpine
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      DOMAIN: ${DOMAIN:?chưa điền DOMAIN trong .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # chứng chỉ, mất thì phải xin lại
+      - caddy-config:/config
+    networks: [edge]
+    depends_on: [web]
+    mem_limit: 128m
+
+  web:
+    <<: *common
+    image: ghcr.io/huyvu46/price-alert-web:${IMAGE_TAG:-latest}
+    networks: [edge, app]
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 128m
+
+  api:
+    <<: *common
+    image: ghcr.io/huyvu46/price-alert-api:${IMAGE_TAG:-latest}
+    init: true
+    cap_drop: [ALL]
+    environment:
+      DATABASE_URL: postgresql://price:${POSTGRES_PASSWORD:?chạy init-env.sh trước}@db:5432/price_alert
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?chạy init-env.sh trước}
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?chạy init-env.sh trước}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      WEB_ORIGIN: https://${DOMAIN}
+      TRUST_PROXY: '1'
+    networks: [app, data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    mem_limit: 640m
+
+  migrate:
+    <<: *common
+    restart: 'no'
+    image: ghcr.io/huyvu46/price-alert-migrate:${IMAGE_TAG:-latest}
+    environment:
+      DATABASE_URL: postgresql://price:${POSTGRES_PASSWORD}@db:5432/price_alert
+    networks: [data]
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    <<: *common
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: price
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: price_alert
+    volumes: ['db-data:/var/lib/postgresql/data']
+    networks: [data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U price -d price_alert']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+
+  redis:
+    <<: *common
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy noeviction
+    volumes: ['redis-data:/data']
+    networks: [data]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 192m
+
+networks:
+  edge:
+  app:
+  # internal: không có đường ra Internet, và không mở cổng nào ra ngoài.
+  data:
+    internal: true
+
+volumes:
+  caddy-data:
+  caddy-config:
+  db-data:
+  redis-data:

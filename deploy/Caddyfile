@@ -1,0 +1,7 @@
+{$DOMAIN} {
+	encode zstd gzip
+	# Trình duyệt nhớ trong một năm là trang này chỉ dùng HTTPS.
+	header Strict-Transport-Security "max-age=31536000"
+	header -Server
+	reverse_proxy web:80
+}

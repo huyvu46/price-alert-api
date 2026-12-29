@@ -19,6 +19,9 @@ CMD ["npx", "prisma", "migrate", "deploy"]
 # --- Runtime: chỉ có code đã build và thư viện cần lúc chạy ---
 FROM node:22-slim AS runtime
 ENV NODE_ENV=production
+# Mã commit, để biết lỗi thuộc bản nào.
+ARG RELEASE=dev
+ENV RELEASE=$RELEASE
 WORKDIR /app
 COPY package.json package-lock.json ./
 # --ignore-scripts: bỏ qua "prisma generate", vì client đã nằm trong dist.

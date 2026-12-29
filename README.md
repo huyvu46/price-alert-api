@@ -19,6 +19,8 @@ Mở http://localhost:8080 và tạo tài khoản.
 
 Xem log: `docker compose logs api --since 1h`. Dừng: `docker compose down`.
 
+Đưa lên server thật với HTTPS: xem [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## Nhận tin qua Telegram
 
 1. Nhắn `/newbot` cho @BotFather, chép token vào `TELEGRAM_BOT_TOKEN` trong `.env`.
@@ -27,12 +29,45 @@ Xem log: `docker compose logs api --since 1h`. Dừng: `docker compose down`.
 
 Chưa có token thì thông báo chỉ in ra log.
 
-## Luồng xử lý
+## Kiến trúc
 
-1. `price-ingest` giữ kết nối WebSocket tới Binance, chỉ đăng ký cặp giá đang có cảnh báo.
+```mermaid
+flowchart LR
+  user([Trình duyệt]) -->|HTTPS| caddy[Caddy]
+  caddy --> web[nginx + React]
+  web -->|/api| api[API]
+  binance([Binance]) -->|WebSocket| ingest
+
+  subgraph nest [NestJS]
+    api
+    ingest[price-ingest] --> matcher[alert-matcher]
+    notify[notify.processor]
+  end
+
+  api --> pg[(PostgreSQL)]
+  ingest -->|giá mới nhất| redis[(Redis)]
+  matcher -->|đánh dấu và lưu thông báo<br/>trong một transaction| pg
+  matcher -->|job| redis
+  redis -->|BullMQ| notify
+  notify --> telegram([Telegram])
+```
+
+1. `price-ingest` giữ kết nối WebSocket tới Binance, chỉ đăng ký cặp giá đang có cảnh báo, tự nối lại khi mất kết nối.
 2. `alert-matcher` tìm cảnh báo chạm ngưỡng, đánh dấu và lưu thông báo trong một transaction.
-3. `notify-queue` đưa thông báo vào BullMQ, và quét lại những cái bị sót.
+3. Thông báo được đưa vào hàng đợi BullMQ. Mất Redis thì thông báo vẫn nằm trong PostgreSQL và được đưa vào lại sau.
 4. `notify.processor` gửi Telegram, tối đa 25 tin mỗi giây, lỗi tạm thời thì thử lại.
+
+### Vài quyết định thiết kế
+
+- **Không gửi trùng:** ràng buộc unique theo cảnh báo và lần báo, job có id cố định, worker kiểm tra trạng thái trước khi gửi. Telegram không hỗ trợ idempotency key, nên nếu worker chết đúng lúc vừa gửi xong thì vẫn có thể trùng một tin. Chấp nhận trùng còn hơn mất tin.
+- **So giá với ngưỡng, không so với giá trước đó:** mất kết nối rồi nối lại mà giá vẫn qua ngưỡng thì vẫn báo. Trường hợp bị lỡ là giá vượt ngưỡng rồi quay về trong lúc mất kết nối.
+- **Refresh token dùng một lần:** dùng lại token cũ thì cả phiên bị huỷ, vì có thể đã bị đánh cắp.
+- **Test với database thật**, chỉ giả lập Binance và Telegram.
+
+### Chưa làm
+
+- Mã khôi phục khi mất điện thoại có 2FA.
+- Gửi thư xác nhận khi đăng ký và đổi email.
 
 ## Phát triển
 

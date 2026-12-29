@@ -6,11 +6,13 @@ import {
 } from '@nestjs/common';
 import { WebSocket } from 'ws';
 import { PricesService } from '../prices/prices.service.js';
+import { reportError } from '../logging/report-error.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AlertMatcherService } from './alert-matcher.service.js';
 
 const SYNC_INTERVAL_MS = 5_000;
 const SILENCE_LIMIT_MS = 60_000;
+const OUTAGE_LIMIT_MS = 5 * 60_000;
 const MAX_STREAMS = 1024; // giới hạn của Binance cho một kết nối
 
 const stream = (symbol: string) => `${symbol.toLowerCase()}@miniTicker`;
@@ -24,7 +26,8 @@ export class PriceIngestService
   private ws?: WebSocket;
   private stopped = false;
   private failures = 0;
-  private lastSeen = 0;
+  private lastSeen = Date.now();
+  private outageReported = false;
   private requestId = 0;
   private timer?: NodeJS.Timeout;
   private reconnectTimer?: NodeJS.Timeout;
@@ -81,13 +84,26 @@ export class PriceIngestService
   }
 
   private tick(): void {
+    this.checkOutage();
     if (this.ws?.readyState !== WebSocket.OPEN) return;
     // Kết nối "chết lâm sàng": vẫn mở nhưng không còn dữ liệu.
     if (Date.now() - this.lastSeen > SILENCE_LIMIT_MS) {
       this.ws.terminate(); // sự kiện close sẽ lo phần kết nối lại
       return;
     }
-    this.syncSymbols(this.ws).catch((e: unknown) => this.logger.error(e));
+    this.syncSymbols(this.ws).catch((e: unknown) =>
+      reportError(this.logger, e),
+    );
+  }
+
+  // Mất vài giây là chuyện thường, tự nối lại được. Quá 5 phút thì không ai nhận
+  // được cảnh báo nào, phải báo cho người quản trị, và chỉ báo một lần.
+  private checkOutage(): void {
+    const down = Date.now() - this.lastSeen > OUTAGE_LIMIT_MS;
+    if (down && !this.outageReported) {
+      reportError(this.logger, new Error('Mất dữ liệu Binance quá 5 phút'));
+    }
+    this.outageReported = down;
   }
 
   // Chỉ đăng ký những cặp giá đang có cảnh báo hoạt động.
@@ -149,7 +165,7 @@ export class PriceIngestService
         ]);
       }
     } catch (error) {
-      this.logger.error(error);
+      reportError(this.logger, error);
     } finally {
       this.busy.delete(symbol);
     }

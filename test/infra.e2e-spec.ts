@@ -33,6 +33,27 @@ describe('Hạ tầng (e2e)', () => {
       .expect(200, { status: 'ok' });
   });
 
+  it('ready báo tên phần bị hỏng, không lộ chi tiết lỗi', async () => {
+    const http = request(app.getHttpServer());
+    await http.get('/health/ready').expect(200, { status: 'ok' });
+
+    vi.spyOn(app.get(PrismaService), '$queryRaw').mockRejectedValue(
+      new Error('mật khẩu database là price'),
+    );
+    await http
+      .get('/health/ready')
+      .expect(503, { status: 'error', down: ['database'] });
+  });
+
+  it('mỗi request có mã riêng, bỏ qua mã không hợp lệ', async () => {
+    const get = (id: string) =>
+      request(app.getHttpServer()).get('/health').set('X-Request-Id', id);
+    const ok = await get('0123456789abcdef');
+    expect(ok.headers['x-request-id']).toBe('0123456789abcdef');
+    const bad = await get('{"level":"error"}');
+    expect(bad.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
   it('lấy giá nhiều cặp, bỏ qua cặp chưa có giá', async () => {
     const { http } = await registerUser(app, 'a@example.com');
     const prices = app.get(PricesService);

@@ -7,6 +7,8 @@ coverage
 src/generated
 web
 test
+deploy
+docs
 *.tsbuildinfo
 # Không bao giờ để khoá bí mật lọt vào image.
 .env

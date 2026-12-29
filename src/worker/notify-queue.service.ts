@@ -6,6 +6,7 @@ import {
   OnApplicationShutdown,
 } from '@nestjs/common';
 import { Queue } from 'bullmq';
+import { reportError } from '../logging/report-error.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export const NOTIFY_QUEUE = 'notify';
@@ -33,7 +34,7 @@ export class NotifyQueueService
 
   onApplicationBootstrap(): void {
     this.timer = setInterval(() => {
-      this.sweep().catch((e: unknown) => this.logger.error(e));
+      this.sweep().catch((e: unknown) => reportError(this.logger, e));
     }, SWEEP_INTERVAL_MS);
   }
 

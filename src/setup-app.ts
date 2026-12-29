@@ -15,8 +15,10 @@ export function setupApp(app: INestApplication): void {
     );
   }
   app.use(
-    // Thêm các header bảo mật: CSP, nosniff, chống nhúng iframe, HSTS...
+    // Thêm các header bảo mật: CSP, nosniff, chống nhúng iframe...
     helmet({
+      // HTTPS do Caddy lo, nên HSTS cũng đặt ở đó để không bị lặp.
+      strictTransportSecurity: false,
       contentSecurityPolicy: {
         // Ở máy local không có HTTPS, nên không ép đổi http thành https.
         directives:

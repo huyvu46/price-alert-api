@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AlertDirection, Prisma } from '../generated/prisma/client.js';
+import { reportError } from '../logging/report-error.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotifyQueueService } from './notify-queue.service.js';
 
@@ -68,7 +69,7 @@ export class AlertMatcherService {
       // Redis lỗi thì thông báo vẫn nằm trong database, sweep() sẽ đưa vào lại.
       await this.notifyQueue
         .enqueue(ids)
-        .catch((e: unknown) => this.logger.error(e));
+        .catch((e: unknown) => reportError(this.logger, e));
     }
     return ids.length;
   }
