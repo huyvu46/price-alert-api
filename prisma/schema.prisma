@@ -5,6 +5,7 @@ generator client {
   // Ghi rõ đuôi .js. Nếu không, Prisma tự đoán theo tsconfig.json, mà lúc build
   // Docker thì file đó chưa có.
   importFileExtension = "js"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -75,7 +76,7 @@ model Alert {
 
   @@index([userId])
   // Tuần 5: matcher tìm "cảnh báo của BTCUSDT có ngưỡng <= giá hiện tại".
-  @@index([symbol, direction, threshold])
+  @@index([symbol, direction, threshold], where: { active: true }, map: "alerts_active_symbol_direction_threshold_idx")
   @@map("alerts")
 }
 
