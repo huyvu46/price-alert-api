@@ -1,7 +1,7 @@
 # Price Alert API
 
 API đặt cảnh báo giá crypto: NestJS, PostgreSQL, Prisma, Redis, BullMQ.
-Đang ở tuần 5: nhận giá từ Binance, so ngưỡng, gửi Telegram qua hàng đợi.
+Đang ở tuần 6: unit test, test với database thật, CI trên GitHub Actions.
 
 ## Chạy
 
@@ -37,6 +37,8 @@ Xem dữ liệu: `npx prisma studio`
 
 ## Test
 
-    npm run test:e2e
+    npm test             # unit test, không cần Docker
+    npm run test:e2e     # test API, database và hàng đợi, cần Docker
+    npm run test:cov     # như trên, kèm độ phủ
 
-Test dùng database riêng `price_alert_test`, không đụng dữ liệu đang dùng.
+Test e2e dùng database riêng `price_alert_test`, không đụng dữ liệu đang dùng.

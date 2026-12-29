@@ -1,5 +1,5 @@
-import { InjectQueue } from '@nestjs/bullmq';
 import {
+  Inject,
   Injectable,
   Logger,
   OnApplicationBootstrap,
@@ -9,6 +9,7 @@ import { Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export const NOTIFY_QUEUE = 'notify';
+export const NOTIFY_PRODUCER = Symbol('NOTIFY_PRODUCER');
 
 export interface NotifyJob {
   notificationId: string;
@@ -24,9 +25,11 @@ export class NotifyQueueService
   private timer?: NodeJS.Timeout;
 
   constructor(
-    @InjectQueue(NOTIFY_QUEUE) private readonly queue: Queue<NotifyJob>,
+    @Inject(NOTIFY_PRODUCER) private readonly queue: Queue<NotifyJob>,
     private readonly prisma: PrismaService,
-  ) {}
+  ) {
+    queue.on('error', (e) => this.logger.warn(`Queue: ${e.message}`));
+  }
 
   onApplicationBootstrap(): void {
     this.timer = setInterval(() => {
@@ -34,8 +37,9 @@ export class NotifyQueueService
     }, SWEEP_INTERVAL_MS);
   }
 
-  onApplicationShutdown(): void {
+  async onApplicationShutdown(): Promise<void> {
     clearInterval(this.timer);
+    await this.queue.close();
   }
 
   async enqueue(notificationIds: string[]): Promise<void> {

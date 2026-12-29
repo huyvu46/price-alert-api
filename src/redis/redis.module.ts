@@ -11,9 +11,11 @@ export const redisUrl = () =>
   providers: [
     {
       provide: REDIS,
-      // lazyConnect: chỉ kết nối khi có lệnh đầu tiên.
       useFactory: () => {
-        const redis = new Redis(redisUrl(), { lazyConnect: true });
+        const redis = new Redis(redisUrl(), {
+          lazyConnect: true, // chỉ kết nối khi có lệnh đầu tiên
+          commandTimeout: 2000, // Redis treo thì báo lỗi, không chờ mãi
+        });
         // Không có dòng này thì mất kết nối Redis sẽ làm sập cả server.
         redis.on('error', () => undefined);
         return redis;

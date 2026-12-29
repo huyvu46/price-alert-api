@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { connect, createServer as createTcpServer } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
 import { WebSocketServer } from 'ws';
 
 type Reply = { status: number; description?: string };
@@ -7,6 +8,7 @@ type Reply = { status: number; description?: string };
 // Telegram giả: ghi lại tin nhắn, và trả lỗi theo kịch bản của từng test.
 export async function startFakeTelegram() {
   const messages: { chat_id: string; text: string }[] = [];
+  const sentAt: number[] = []; // thời điểm nhận từng tin
   const replies: Reply[] = []; // lỗi trả về cho các lần gửi kế tiếp
   const updates: object[] = []; // tin nhắn user gửi cho bot
   let sendCalls = 0;
@@ -34,6 +36,7 @@ export async function startFakeTelegram() {
         });
       }
       messages.push(body);
+      sentAt.push(Date.now());
       return send(200, { ok: true, result: {} });
     });
   });
@@ -41,6 +44,7 @@ export async function startFakeTelegram() {
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     messages,
+    sentAt,
     replies,
     updates,
     sendCalls: () => sendCalls,
@@ -80,6 +84,42 @@ export async function startFakeBinance() {
     dropConnections: () => server.clients.forEach((ws) => ws.terminate()),
     close: () => {
       server.clients.forEach((ws) => ws.terminate());
+      server.close();
+    },
+  };
+}
+
+// Đứng giữa ứng dụng và Redis thật, để test giả lập được lúc Redis sập.
+export async function startRedisProxy(target: string) {
+  const { hostname, port, pathname } = new URL(target);
+  const sockets = new Set<Socket>();
+  let down = false;
+  const server = createTcpServer((client) => {
+    if (down) return client.destroy();
+    const upstream = connect(Number(port), hostname);
+    for (const [from, to] of [
+      [client, upstream],
+      [upstream, client],
+    ]) {
+      sockets.add(from);
+      from.pipe(to);
+      from.on('error', () => to.destroy());
+      from.on('close', () => {
+        sockets.delete(from);
+        to.destroy();
+      });
+    }
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return {
+    url: `redis://127.0.0.1:${(server.address() as AddressInfo).port}${pathname}`,
+    goDown: () => {
+      down = true;
+      sockets.forEach((socket) => socket.destroy());
+    },
+    goUp: () => (down = false),
+    close: () => {
+      sockets.forEach((socket) => socket.destroy());
       server.close();
     },
   };

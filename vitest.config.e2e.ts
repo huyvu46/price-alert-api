@@ -15,6 +15,10 @@ export default defineConfig({
       TOTP_ENCRYPTION_KEY: 'ab'.repeat(32),
     },
     globalSetup: './test/global-setup.ts', // chạy migration trước khi test
+    coverage: {
+      include: ['src/**/*.ts'],
+      exclude: ['src/generated/**', 'src/main.ts', '**/*.spec.ts'],
+    },
     fileParallelism: false, // các file test dùng chung một database
   },
 });

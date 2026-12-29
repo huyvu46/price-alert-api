@@ -1,4 +1,4 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -6,7 +6,13 @@ import { TelegramClient, TelegramError } from '../telegram/telegram.client.js';
 import { NOTIFY_QUEUE } from './notify-queue.service.js';
 import type { NotifyJob } from './notify-queue.service.js';
 
-@Processor(NOTIFY_QUEUE, { concurrency: 5 })
+// Telegram cho một bot gửi khoảng 30 tin/giây. Đặt 25 để không chạm giới hạn:
+// job dư sẽ chờ trong hàng đợi, không bị lỗi 429. Giới hạn này tính chung cho
+// mọi worker.
+@Processor(NOTIFY_QUEUE, {
+  concurrency: 5,
+  limiter: { max: 25, duration: 1000 },
+})
 export class NotifyProcessor extends WorkerHost {
   private readonly logger = new Logger(NotifyProcessor.name);
 
@@ -15,6 +21,12 @@ export class NotifyProcessor extends WorkerHost {
     private readonly telegram: TelegramClient,
   ) {
     super();
+  }
+
+  // Lỗi kết nối Redis. Worker tự nối lại, ở đây chỉ ghi log.
+  @OnWorkerEvent('error')
+  onError(error: Error): void {
+    this.logger.warn(`Worker: ${error.message}`);
   }
 
   // Ném lỗi thường thì BullMQ thử lại. Ném UnrecoverableError thì dừng hẳn.

@@ -9,7 +9,11 @@ import { setupApp } from '../src/setup-app.js';
 import { AlertMatcherService } from '../src/worker/alert-matcher.service.js';
 import { NotifyQueueService } from '../src/worker/notify-queue.service.js';
 import { WorkerModule } from '../src/worker/worker.module.js';
-import { startFakeBinance, startFakeTelegram } from './fake-servers.js';
+import {
+  startFakeBinance,
+  startFakeTelegram,
+  startRedisProxy,
+} from './fake-servers.js';
 import { registerUser } from './register-user.js';
 
 const CHAT_ID = '12345';
@@ -21,11 +25,14 @@ describe('Worker (e2e)', () => {
   let queue: NotifyQueueService;
   let telegram: Awaited<ReturnType<typeof startFakeTelegram>>;
   let binance: Awaited<ReturnType<typeof startFakeBinance>>;
+  let redisProxy: Awaited<ReturnType<typeof startRedisProxy>>;
   let user: Awaited<ReturnType<typeof registerUser>>;
 
   beforeEach(async () => {
     telegram = await startFakeTelegram();
     binance = await startFakeBinance();
+    redisProxy = await startRedisProxy(process.env.REDIS_URL!);
+    vi.stubEnv('REDIS_URL', redisProxy.url);
     vi.stubEnv('TELEGRAM_API_URL', telegram.url);
     vi.stubEnv('TELEGRAM_BOT_TOKEN', 'token-gia');
     vi.stubEnv('BINANCE_WS_URL', binance.url);
@@ -54,6 +61,7 @@ describe('Worker (e2e)', () => {
     await app.close();
     telegram.close();
     binance.close();
+    redisProxy.close();
     vi.unstubAllEnvs();
   });
 
@@ -204,6 +212,33 @@ describe('Worker (e2e)', () => {
         createdAt: new Date(Date.now() - 60_000),
       });
       await queue.sweep();
+      await waitStatus(id, 'SENT');
+    });
+
+    it('mỗi giây gửi tối đa 25 tin, và không mất tin nào', async () => {
+      const rows = await Promise.all(
+        Array.from({ length: 40 }, () => createNotification()),
+      );
+      await queue.enqueue(rows.map((row) => row.id));
+      await vi.waitFor(() => expect(telegram.messages).toHaveLength(40), 4000);
+      // Tin thứ 26 phải cách tin đầu tiên gần một giây.
+      expect(telegram.sentAt[25] - telegram.sentAt[0]).toBeGreaterThan(800);
+    });
+
+    it('Redis sập thì vẫn xử lý giá, có lại thì gửi bù', async () => {
+      await createAlert();
+      redisProxy.goDown();
+      const start = Date.now();
+      expect(await matcher.onPrice('BTCUSDT', '101')).toBe(1);
+      expect(Date.now() - start).toBeLessThan(1000); // không đứng chờ Redis
+
+      const { id } = await prisma.notification.findFirstOrThrow();
+      await prisma.notification.update({
+        where: { id },
+        data: { createdAt: new Date(Date.now() - 60_000) },
+      });
+      redisProxy.goUp();
+      await vi.waitFor(() => queue.sweep(), { timeout: 4000, interval: 100 });
       await waitStatus(id, 'SENT');
     });
 

@@ -141,7 +141,10 @@ export class PriceIngestService
       while ((price = this.latest.get(symbol)) !== undefined) {
         this.latest.delete(symbol);
         await Promise.all([
-          this.prices.set(symbol, price),
+          // Redis lỗi thì chỉ mất giá để hiển thị, vẫn phải so ngưỡng.
+          this.prices
+            .set(symbol, price)
+            .catch((e: Error) => this.logger.warn(`Redis: ${e.message}`)),
           this.matcher.onPrice(symbol, price),
         ]);
       }

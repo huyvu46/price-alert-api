@@ -19,7 +19,8 @@ services:
   redis:
     image: redis:7-alpine
     # appendonly: ghi xuống đĩa, để khởi động lại không mất job đang chờ.
-    command: ['redis-server', '--appendonly', 'yes']
+    # noeviction: hết bộ nhớ thì báo lỗi, không tự xoá job.
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
     ports:
       - '56379:6379'
     volumes:
