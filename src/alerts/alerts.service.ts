@@ -1,9 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Alert as AlertRow } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Alert } from './alert.entity.js';
 import { CreateAlertDto } from './dto/create-alert.dto.js';
 import { UpdateAlertDto } from './dto/update-alert.dto.js';
+
+const MAX_ALERTS = 50;
 
 // Đổi một dòng trong database thành dữ liệu trả về cho client:
 // bỏ các cột nội bộ, đổi Decimal thành number.
@@ -17,7 +23,18 @@ export class AlertsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(userId: string, dto: CreateAlertDto): Promise<Alert> {
-    const row = await this.prisma.alert.create({ data: { ...dto, userId } });
+    const row = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+
+      const count = await tx.alert.count({ where: { userId } });
+
+      if (count >= MAX_ALERTS) {
+        throw new ConflictException(
+          `Mỗi tài khoản chỉ tạo được ${MAX_ALERTS} cảnh báo`,
+        );
+      }
+      return tx.alert.create({ data: { ...dto, userId } });
+    });
     return toAlert(row);
   }
 

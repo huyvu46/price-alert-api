@@ -101,6 +101,50 @@ describe('Alerts (e2e)', () => {
     });
   });
 
+  describe('Giới hạn 50 cảnh báo mỗi tài khoản', () => {
+    const seed = (userId: string, count: number) =>
+      prisma.alert.createMany({
+        data: Array.from({ length: count }, () => ({
+          userId,
+          symbol: 'BTCUSDT',
+          threshold: 120000,
+          direction: 'ABOVE' as const,
+        })),
+      });
+
+    it('cái thứ 50 tạo được, cái thứ 51 trả 409', async () => {
+      await seed(userA.id, 49);
+      await http().post('/alerts').send(valid).expect(201);
+      await http().post('/alerts').send(valid).expect(409);
+    });
+
+    it('xoá bớt thì tạo được tiếp', async () => {
+      await seed(userA.id, 49);
+      const alert = await createAlert();
+      await http().delete(`/alerts/${alert.id}`).expect(204);
+      await http().post('/alerts').send(valid).expect(201);
+    });
+
+    it('người khác đã đầy không ảnh hưởng đến mình', async () => {
+      const userB = await registerUser(app, 'b@example.com');
+      await seed(userB.id, 50);
+      await http().post('/alerts').send(valid).expect(201);
+    });
+
+    // Lỗi tranh chấp lúc có lúc không, nên phải thử nhiều lượt mới bắt được.
+    it('gửi 10 request cùng lúc cũng không vượt quá 50', async () => {
+      for (let round = 0; round < 6; round++) {
+        await prisma.alert.deleteMany();
+        await seed(userA.id, 49);
+        const results = await Promise.all(
+          Array.from({ length: 10 }, () => http().post('/alerts').send(valid)),
+        );
+        const statuses = results.map((r) => r.status).sort();
+        expect(statuses).toEqual([201, ...Array(9).fill(409)]);
+      }
+    });
+  });
+
   describe('Phân quyền', () => {
     it('chưa đăng nhập thì trả 401', async () => {
       await request(app.getHttpServer()).get('/alerts').expect(401);
