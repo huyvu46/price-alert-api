@@ -45,13 +45,23 @@ describe('Lịch sử thông báo (e2e)', () => {
     expect(body.nextCursor).toBeNull();
   });
 
-  // BÀI TẬP 3: viết hai test sau.
-  // a) Tạo user B bằng registerUser, tạo thông báo cho A, rồi gọi API bằng
-  //    userB.http. B phải nhận về danh sách rỗng.
-  it.todo('user B không thấy thông báo của user A');
+  it('user B không thấy thông báo của user A', async () => {
+    const userB = await registerUser(app, 'b@example.com');
+    await seed(userA.id, 2);
+    const { body } = await userB.http.get('/notifications').expect(200);
+    expect(body.items).toEqual([]);
+  });
 
-  // b) Tạo 45 thông báo (mỗi trang 20). Gọi trang đầu, lấy nextCursor gọi tiếp
-  //    bằng /notifications?cursor=..., đến khi nextCursor là null. Gom hết tin
-  //    lại: phải đủ 45 tin và không tin nào lặp (dùng new Set để kiểm tra).
-  it.todo('đi hết các trang thì đủ 45 tin, không lặp');
+  it('đi hết các trang thì đủ 45 tin, không lặp', async () => {
+    await seed(userA.id, 45);
+    const ids: string[] = [];
+    let url = '/notifications';
+    while (url) {
+      const { body } = await userA.http.get(url).expect(200);
+      ids.push(...body.items.map((i: { id: string }) => i.id));
+      url = body.nextCursor ? `/notifications?cursor=${body.nextCursor}` : '';
+    }
+    expect(ids).toHaveLength(45);
+    expect(new Set(ids).size).toBe(45);
+  });
 });

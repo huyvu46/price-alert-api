@@ -6,8 +6,13 @@ describe('isPermanent', () => {
     expect(isPermanent(new Error('fetch failed'))).toBe(false);
   });
 
-  // BÀI TẬP 1: đổi it.todo thành it.each, mỗi dòng là một mã lỗi.
-  // Cần ít nhất: 400, 403 là vĩnh viễn; 429, 500, 502 thì thử lại được.
-  // Tạo lỗi bằng: new TelegramError(403, 'mô tả')
-  it.todo('phân loại lỗi Telegram theo mã trạng thái');
+  it.each([
+    [400, true], // gửi sai dữ liệu
+    [403, true], // user chặn bot
+    [429, false], // gửi quá nhanh
+    [500, false], // Telegram lỗi
+    [502, false],
+  ])('mã %i → vĩnh viễn: %s', (status, expected) => {
+    expect(isPermanent(new TelegramError(status, 'lỗi'))).toBe(expected);
+  });
 });

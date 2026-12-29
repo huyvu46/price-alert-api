@@ -39,9 +39,16 @@ describe('StepUpGuard', () => {
     expect(guard.canActivate(contextOf('sensitive', NOW))).toBe(true);
   });
 
-  // BÀI TẬP 2: viết 3 test cho API 'sensitive', chú ý đúng ranh giới 300 giây.
-  // Kiểm tra bị chặn bằng: expect(() => guard.canActivate(...)).toThrow()
-  it.todo('chưa step-up lần nào thì bị chặn');
-  it.todo('step-up đúng 300 giây trước thì vẫn cho qua');
-  it.todo('step-up 301 giây trước thì bị chặn');
+  // Kiểm tra sát ranh giới 5 phút (300 giây).
+  it('chưa step-up lần nào thì bị chặn', () => {
+    expect(() => guard.canActivate(contextOf('sensitive'))).toThrow();
+  });
+  it('step-up đúng 300 giây trước thì vẫn cho qua', () => {
+    expect(guard.canActivate(contextOf('sensitive', NOW - 300))).toBe(true);
+  });
+  it('step-up 301 giây trước thì bị chặn', () => {
+    expect(() =>
+      guard.canActivate(contextOf('sensitive', NOW - 301)),
+    ).toThrow();
+  });
 });
